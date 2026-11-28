@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Platform, Image, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, Platform, Image, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
 import axios from 'axios';
 import { Stack, useRouter } from 'expo-router';
 
 import { API_URL } from '../../constants/API';
+import { ChickenLoader } from '../../components/ChickenLoader';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -19,47 +20,49 @@ export default function AdminDashboard() {
   const [broiler, setBroiler] = useState<string[]>(['', '', '']);
   const [skin, setSkin] = useState('');
   const [skinless, setSkinless] = useState('');
+  const [egg, setEgg] = useState('');
 
   useEffect(() => {
+    const fetchPrices = async () => {
+      try {
+        const resp = await axios.get(`${API_URL}/prices`);
+        if (resp.data && resp.data.length > 0) {
+          const sortedPrices = [...resp.data].sort((a: any, b: any) => {
+            const [dayA, monthA, yearA] = (a.date || '').split('/');
+            const [dayB, monthB, yearB] = (b.date || '').split('/');
+            const dateA = new Date(Number(yearA), Number(monthA) - 1, Number(dayA)).getTime();
+            const dateB = new Date(Number(yearB), Number(monthB) - 1, Number(dayB)).getTime();
+            return dateB - dateA;
+          });
+          const item = sortedPrices[0];
+          setItemId(item._id);
+          const dateStr = item.date || '';
+          setDate(dateStr);
+
+          // Try to parse existing date for the picker
+          if (dateStr) {
+            const parts = dateStr.split('/');
+            if (parts.length === 3) {
+              const d = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+              if (!isNaN(d.getTime())) setPickerDate(d);
+            }
+          }
+
+          setDistrict(item.district || 'Guntur District');
+          setBroiler(item.broiler?.map(String) || ['', '', '']);
+          setSkin(item.skin?.toString() || '');
+          setSkinless(item.skinless?.toString() || '');
+          setEgg(item.egg !== undefined && item.egg !== null ? item.egg.toString() : '');
+        }
+      } catch (e) {
+        console.log(e);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     fetchPrices();
   }, []);
-
-  const fetchPrices = async () => {
-    try {
-      const resp = await axios.get(`${API_URL}/prices`);
-      if (resp.data && resp.data.length > 0) {
-        const sortedPrices = [...resp.data].sort((a: any, b: any) => {
-          const [dayA, monthA, yearA] = (a.date || '').split('/');
-          const [dayB, monthB, yearB] = (b.date || '').split('/');
-          const dateA = new Date(Number(yearA), Number(monthA) - 1, Number(dayA)).getTime();
-          const dateB = new Date(Number(yearB), Number(monthB) - 1, Number(dayB)).getTime();
-          return dateB - dateA;
-        });
-        const item = sortedPrices[0];
-        setItemId(item._id);
-        const dateStr = item.date || '';
-        setDate(dateStr);
-
-        // Try to parse existing date for the picker
-        if (dateStr) {
-          const parts = dateStr.split('/');
-          if (parts.length === 3) {
-            const d = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
-            if (!isNaN(d.getTime())) setPickerDate(d);
-          }
-        }
-
-        setDistrict(item.district || 'Guntur District');
-        setBroiler(item.broiler?.map(String) || ['', '', '']);
-        setSkin(item.skin?.toString() || '');
-        setSkinless(item.skinless?.toString() || '');
-      }
-    } catch (e) {
-      console.log(e);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleDateChange = (event: any, selectedDate?: Date) => {
     setShowPicker(Platform.OS === 'ios'); // iOS stays open
@@ -85,9 +88,16 @@ export default function AdminDashboard() {
         broiler: broiler.map(p => parseFloat(p) || 0),
         skin: parseFloat(skin) || 0,
         skinless: parseFloat(skinless) || 0,
+        egg: parseFloat(egg) || 0,
       };
-      await axios.post(`${API_URL}/prices`, payload);
-      Alert.alert('Success', 'Prices saved successfully!');
+      const resp = await axios.post(`${API_URL}/prices`, payload);
+      const sentCount = resp.data?.notificationStats?.sent ?? 0;
+      Alert.alert(
+        'Success',
+        sentCount > 0
+          ? `Prices saved and notification sent to ${sentCount} user(s)!`
+          : 'Prices saved successfully!'
+      );
     } catch (error) {
       Alert.alert('Error', 'Failed to update prices');
     } finally {
@@ -101,7 +111,19 @@ export default function AdminDashboard() {
     setBroiler(newBroiler);
   };
 
-  if (loading) return <ActivityIndicator style={{ marginTop: 50 }} />;
+  if (loading) {
+    return (
+      <>
+        <Stack.Screen options={{
+          title: 'Market Price - Admin',
+          headerStyle: { backgroundColor: '#F44336' },
+          headerTintColor: '#fff',
+          headerTitleStyle: { fontSize: 20 },
+        }} />
+        <ChickenLoader message="Loading dashboard..." />
+      </>
+    );
+  }
 
   return (
     <ScrollView style={styles.container}>
@@ -193,6 +215,18 @@ export default function AdminDashboard() {
               style={styles.priceInput}
               value={skinless}
               onChangeText={setSkinless}
+              keyboardType="numeric"
+            />
+          </View>
+        </View>
+
+        <View style={styles.row}>
+          <Text style={styles.label}>Egg Price</Text>
+          <View style={styles.boxesContainer}>
+            <TextInput
+              style={styles.priceInput}
+              value={egg}
+              onChangeText={setEgg}
               keyboardType="numeric"
             />
           </View>

@@ -19,7 +19,7 @@ export default function UserMenu() {
   const handleShare = async () => {
     try {
       const result = await Share.share({
-        message: 'Check out the daily chicken prices on the Price App! 🍗 Get the latest rates for Broiler, Skin, and Skinless chicken anytime.\n\n Still working on it Thankyou for your patience.',
+        message: 'Check out the daily chicken & egg prices on the Price App! 🍗🥚 Get the latest rates for Broiler, Skin, Skinless chicken, and Eggs anytime.\n\n Still working on it Thankyou for your patience.',
         title: 'Share Price App',
       });
       if (result.action === Share.sharedAction) {

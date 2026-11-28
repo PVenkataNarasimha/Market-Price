@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Platform, Image, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, StyleSheet, Platform, Image, TouchableOpacity, FlatList } from 'react-native';
 import axios from 'axios';
 import { Stack, useRouter } from 'expo-router';
 
 import { API_URL } from '../../constants/API';
+import { ChickenLoader } from '../../components/ChickenLoader';
 
 export default function RecentPrices() {
   const [prices, setPrices] = useState<any[]>([]);
@@ -11,28 +12,40 @@ export default function RecentPrices() {
   const router = useRouter();
 
   useEffect(() => {
+    const fetchPrices = async () => {
+      try {
+        const resp = await axios.get(`${API_URL}/prices`);
+        const sortedPrices = [...(resp.data || [])].sort((a: any, b: any) => {
+          const [dayA, monthA, yearA] = (a.date || '').split('/');
+          const [dayB, monthB, yearB] = (b.date || '').split('/');
+          const dateA = new Date(Number(yearA), Number(monthA) - 1, Number(dayA)).getTime();
+          const dateB = new Date(Number(yearB), Number(monthB) - 1, Number(dayB)).getTime();
+          return dateB - dateA;
+        });
+        setPrices(sortedPrices);
+      } catch (e) {
+        console.log(e);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     fetchPrices();
   }, []);
 
-  const fetchPrices = async () => {
-    try {
-      const resp = await axios.get(`${API_URL}/prices`);
-      const sortedPrices = [...(resp.data || [])].sort((a: any, b: any) => {
-        const [dayA, monthA, yearA] = (a.date || '').split('/');
-        const [dayB, monthB, yearB] = (b.date || '').split('/');
-        const dateA = new Date(Number(yearA), Number(monthA) - 1, Number(dayA)).getTime();
-        const dateB = new Date(Number(yearB), Number(monthB) - 1, Number(dayB)).getTime();
-        return dateB - dateA;
-      });
-      setPrices(sortedPrices);
-    } catch (e) {
-      console.log(e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (loading) return <ActivityIndicator style={{ marginTop: 50 }} />;
+  if (loading) {
+    return (
+      <>
+        <Stack.Screen options={{
+          title: 'Price',
+          headerStyle: { backgroundColor: '#F44336' },
+          headerTintColor: '#fff',
+          headerTitleStyle: { fontSize: 20 },
+        }} />
+        <ChickenLoader message="Loading recent prices..." />
+      </>
+    );
+  }
 
   return (
     <View style={styles.container}>

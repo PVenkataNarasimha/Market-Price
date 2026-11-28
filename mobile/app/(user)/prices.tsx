@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Platform, Image, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Platform, Image, ScrollView } from 'react-native';
 import axios from 'axios';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { API_URL } from '../../constants/API';
+import { ChickenLoader } from '../../components/ChickenLoader';
 
 export default function UserPrices() {
   const [data, setData] = useState<any>(null);
@@ -11,36 +12,48 @@ export default function UserPrices() {
   const { id } = useLocalSearchParams();
 
   useEffect(() => {
+    const fetchPrices = async () => {
+      try {
+        const resp = await axios.get(`${API_URL}/prices`);
+        if (resp.data && resp.data.length > 0) {
+          const sortedPrices = [...resp.data].sort((a: any, b: any) => {
+            const [dayA, monthA, yearA] = (a.date || '').split('/');
+            const [dayB, monthB, yearB] = (b.date || '').split('/');
+            const dateA = new Date(Number(yearA), Number(monthA) - 1, Number(dayA)).getTime();
+            const dateB = new Date(Number(yearB), Number(monthB) - 1, Number(dayB)).getTime();
+            return dateB - dateA;
+          });
+
+          if (id) {
+            const item = sortedPrices.find((p: any) => p._id === id);
+            setData(item || sortedPrices[0]);
+          } else {
+            setData(sortedPrices[0]);
+          }
+        }
+      } catch (e) {
+        console.log(e);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     fetchPrices();
   }, [id]);
 
-  const fetchPrices = async () => {
-    try {
-      const resp = await axios.get(`${API_URL}/prices`);
-      if (resp.data && resp.data.length > 0) {
-        const sortedPrices = [...resp.data].sort((a: any, b: any) => {
-          const [dayA, monthA, yearA] = (a.date || '').split('/');
-          const [dayB, monthB, yearB] = (b.date || '').split('/');
-          const dateA = new Date(Number(yearA), Number(monthA) - 1, Number(dayA)).getTime();
-          const dateB = new Date(Number(yearB), Number(monthB) - 1, Number(dayB)).getTime();
-          return dateB - dateA;
-        });
-
-        if (id) {
-          const item = sortedPrices.find((p: any) => p._id === id);
-          setData(item || sortedPrices[0]);
-        } else {
-          setData(sortedPrices[0]);
-        }
-      }
-    } catch (e) {
-      console.log(e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (loading) return <ActivityIndicator style={{ marginTop: 50 }} />;
+  if (loading) {
+    return (
+      <>
+        <Stack.Screen options={{
+          title: 'Price',
+          headerStyle: { backgroundColor: '#F44336' },
+          headerTintColor: '#fff',
+          headerTitleStyle: { fontSize: 20 },
+        }} />
+        <ChickenLoader message="Fetching latest prices..." />
+      </>
+    );
+  }
 
   return (
     <ScrollView style={styles.container}>
@@ -85,6 +98,17 @@ export default function UserPrices() {
               <View style={styles.boxesContainer}>
                 <View style={styles.priceBox}>
                   <Text style={styles.priceText}>{data.skinless}</Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.row}>
+              <Text style={styles.label}>Egg Price</Text>
+              <View style={styles.boxesContainer}>
+                <View style={styles.priceBox}>
+                  <Text style={styles.priceText}>
+                    {data.egg !== undefined && data.egg !== null ? data.egg : '-'}
+                  </Text>
                 </View>
               </View>
             </View>

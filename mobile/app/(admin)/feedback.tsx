@@ -1,27 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, Alert, Platform } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { Stack } from 'expo-router';
 
 import { API_URL } from '../../constants/API';
+import { ChickenLoader } from '../../components/ChickenLoader';
 
 export default function AdminFeedback() {
   const [feedback, setFeedback] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchFeedback = async () => {
-    try {
-      const response = await axios.get(`${API_URL}/feedback`);
-      setFeedback(response.data);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
+    const fetchFeedback = async () => {
+      try {
+        const response = await axios.get(`${API_URL}/feedback`);
+        setFeedback(response.data);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     fetchFeedback();
   }, []);
 
@@ -48,7 +49,16 @@ export default function AdminFeedback() {
   };
 
   if (loading) {
-    return <ActivityIndicator style={{ marginTop: 50 }} />;
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <Stack.Screen options={{ 
+          title: 'User Feedbacks',
+          headerStyle: { backgroundColor: '#F44336' },
+          headerTintColor: '#fff',
+        }} />
+        <ChickenLoader message="Loading feedback..." />
+      </SafeAreaView>
+    );
   }
 
   return (

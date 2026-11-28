@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Platform, Alert, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, StyleSheet, Platform, Alert, TouchableOpacity, FlatList } from 'react-native';
 import axios from 'axios';
 import { Stack, useRouter } from 'expo-router';
 
 import { API_URL } from '../../constants/API';
+import { ChickenLoader } from '../../components/ChickenLoader';
 
 export default function AdminHistory() {
   const [prices, setPrices] = useState<any[]>([]);
@@ -11,26 +12,26 @@ export default function AdminHistory() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   useEffect(() => {
+    const fetchPrices = async () => {
+      try {
+        const resp = await axios.get(`${API_URL}/prices`);
+        const sortedPrices = [...(resp.data || [])].sort((a: any, b: any) => {
+          const [dayA, monthA, yearA] = (a.date || '').split('/');
+          const [dayB, monthB, yearB] = (b.date || '').split('/');
+          const dateA = new Date(Number(yearA), Number(monthA) - 1, Number(dayA)).getTime();
+          const dateB = new Date(Number(yearB), Number(monthB) - 1, Number(dayB)).getTime();
+          return dateB - dateA;
+        });
+        setPrices(sortedPrices);
+      } catch (e) {
+        console.log(e);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     fetchPrices();
   }, []);
-
-  const fetchPrices = async () => {
-    try {
-      const resp = await axios.get(`${API_URL}/prices`);
-      const sortedPrices = [...(resp.data || [])].sort((a: any, b: any) => {
-        const [dayA, monthA, yearA] = (a.date || '').split('/');
-        const [dayB, monthB, yearB] = (b.date || '').split('/');
-        const dateA = new Date(Number(yearA), Number(monthA) - 1, Number(dayA)).getTime();
-        const dateB = new Date(Number(yearB), Number(monthB) - 1, Number(dayB)).getTime();
-        return dateB - dateA;
-      });
-      setPrices(sortedPrices);
-    } catch (e) {
-      console.log(e);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const confirmDelete = (id: string, date: string) => {
     if (Platform.OS === 'web') {
@@ -57,13 +58,25 @@ export default function AdminHistory() {
     try {
       await axios.delete(`${API_URL}/prices/${id}`);
       Alert.alert('Success', 'Record deleted successfully');
-      fetchPrices(); // Refresh list
+      setPrices((prev) => prev.filter((item) => item._id !== id));
     } catch (error) {
       Alert.alert('Error', 'Failed to delete record');
     }
   };
 
-  if (loading) return <ActivityIndicator style={{marginTop: 50}} />;
+  if (loading) {
+    return (
+      <>
+        <Stack.Screen options={{
+          title: 'Manage Past Prices',
+          headerStyle: { backgroundColor: '#F44336' },
+          headerTintColor: '#fff',
+          headerTitleStyle: { fontSize: 20 },
+        }} />
+        <ChickenLoader message="Loading price history..." />
+      </>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -114,6 +127,12 @@ export default function AdminHistory() {
                   <View style={styles.detailRow}>
                     <Text style={styles.detailLabel}>Skinless Chicken:</Text>
                     <Text style={styles.detailValue}>{item.skinless || 'N/A'}</Text>
+                  </View>
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>Egg Price:</Text>
+                    <Text style={styles.detailValue}>
+                      {item.egg !== undefined && item.egg !== null ? item.egg : 'N/A'}
+                    </Text>
                   </View>
                 </View>
               )}
